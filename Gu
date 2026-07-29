@@ -1,0 +1,232 @@
+-- ก่อนจะคิดว่า by tam
+-- [[ CHAIHUB VEHICLE SPEED MULTIPLIER - MOBILE COMPACT FULL VERSION ]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+-- [[ CONFIGURATION STATES ]]
+local Config = {
+    Toggle = false,
+    Multiplier = 2, -- ค่าเริ่มต้นคูณ 2 เท่า (สามารถจิ้มเปลี่ยนตัวเลขบนมือถือได้เลย)
+    MaxSpeed = 400  -- ลิมิตความเร็วกันรถบินทะลุแมพ
+}
+
+-- [[ UI SYSTEM - RED BLACK PURPLE MOBILE COMPACT ]]
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ChaihubMobileCarUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- เคลียร์ UI เก่าป้องกันการรันซ้ำแล้วค้าง
+if getgenv then
+    if getgenv().ChaihubMobileGlobalUI then
+        pcall(function() getgenv().ChaihubMobileGlobalUI:Destroy() end)
+    end
+    getgenv().ChaihubMobileGlobalUI = ScreenGui
+end
+
+-- สำหรับมือถือ แนะนำให้ใส่ใน PlayerGui เพื่อความเสถียรสูงสุดในการแสดงผลหน้าจอสัมผัส
+local TargetParent = LocalPlayer:WaitForChild("PlayerGui")
+pcall(function()
+    if gethui then TargetParent = gethui() end
+end)
+ScreenGui.Parent = TargetParent
+
+-- 1. Mini Square Toggle Button (ปุ่มเปิดเมนูทรงสี่เหลี่ยมสำหรับนิ้วจิ้มบนมือถือ)
+local OpenBtn = Instance.new("TextButton")
+OpenBtn.Name = "OpenBtn"
+OpenBtn.Size = UDim2.new(0, 90, 0, 35)
+OpenBtn.Position = UDim2.new(0, 10, 0, 150) -- จัดวางฝั่งซ้ายของจอมือถือ ไม่ทับปุ่มเดิน
+OpenBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+OpenBtn.Text = "Chaihub"
+OpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+OpenBtn.TextSize = 13
+OpenBtn.Font = Enum.Font.SourceSansBold
+OpenBtn.Visible = false -- ซ่อนไว้ตอนแรก เพราะเมนูหลักจะเปิดขึ้นมาก่อน
+OpenBtn.Parent = ScreenGui
+
+local OpenCorner = Instance.new("UICorner")
+OpenCorner.CornerRadius = UDim.new(0, 4)
+OpenCorner.Parent = OpenBtn
+
+local OpenStroke = Instance.new("UIStroke")
+OpenStroke.Color = Color3.fromRGB(150, 0, 255) -- เส้นขอบม่วง
+OpenStroke.Thickness = 1.5
+OpenStroke.Parent = OpenBtn
+
+-- 2. Compact Main Menu (หน้าต่างเมนูขนาดเล็กพิเศษสำหรับหน้าจอมือถือ)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 260, 0, 220) -- บีบขนาดให้เล็กลงเพื่อไม่ให้บังจอมือถือ
+MainFrame.Position = UDim2.new(0.5, -130, 0.5, -110)
+MainFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true -- เอานิ้วลากเลื่อนตำแหน่งหน้าต่างบนจอมือถือได้
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 8)
+MainCorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(150, 0, 255)
+MainStroke.Thickness = 1.5
+MainStroke.Parent = MainFrame
+
+-- แถบหัวข้อด้านบนสีแดง
+local TitleBar = Instance.new("TextLabel")
+TitleBar.Name = "TitleBar"
+TitleBar.Size = UDim2.new(1, 0, 0, 35)
+TitleBar.BackgroundColor3 = Color3.fromRGB(190, 0, 0) -- สีแดงค่ายคู่แข่ง
+TitleBar.Text = "  Chaihub | MOBILE CAR SPEED"
+TitleBar.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleBar.TextSize = 12
+TitleBar.Font = Enum.Font.SourceSansBold
+TitleBar.TextXAlignment = Enum.TextXAlignment.Left
+TitleBar.Parent = MainFrame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 8)
+TitleCorner.Parent = TitleBar
+
+-- ปุ่มซ่อนเมนูลงกล่องสี่เหลี่ยมด้านข้าง
+local MinimizeBtn = Instance.new("TextButton")
+MinimizeBtn.Name = "MinimizeBtn"
+MinimizeBtn.Size = UDim2.new(0, 25, 0, 25)
+MinimizeBtn.Position = UDim2.new(1, -30, 0, 5)
+MinimizeBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+MinimizeBtn.Text = "-"
+MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeBtn.TextSize = 14
+MinimizeBtn.Font = Enum.Font.SourceSansBold
+MinimizeBtn.Parent = MainFrame
+
+local MinCorner = Instance.new("UICorner")
+MinCorner.CornerRadius = UDim.new(0, 4)
+MinCorner.Parent = MinimizeBtn
+
+-- 3. Content Inside Menu
+-- ปุ่มเปิด/ปิดระบบความเร็ว (สลับคำว่า ON / OFF ชัดเจน)
+local ToggleSystemBtn = Instance.new("TextButton")
+ToggleSystemBtn.Name = "ToggleSystemBtn"
+ToggleSystemBtn.Size = UDim2.new(1, -20, 0, 45)
+ToggleSystemBtn.Position = UDim2.new(0, 10, 0, 50)
+ToggleSystemBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+ToggleSystemBtn.Text = "CAR SPEED [ OFF ] \n เพิ่มความเร็วรถ [ OFF ]"
+ToggleSystemBtn.TextColor3 = Color3.fromRGB(180, 180, 180)
+ToggleSystemBtn.TextSize = 12
+ToggleSystemBtn.Font = Enum.Font.SourceSansBold
+ToggleSystemBtn.Parent = MainFrame
+
+local TxtCorner = Instance.new("UICorner")
+TxtCorner.CornerRadius = UDim.new(0, 6)
+TxtCorner.Parent = ToggleSystemBtn
+
+local TxtStroke = Instance.new("UIStroke")
+TxtStroke.Color = Color3.fromRGB(45, 45, 45)
+TxtStroke.Thickness = 1
+TxtStroke.Parent = ToggleSystemBtn
+
+-- ช่องกรอกตัวเลขปรับระดับความเร็ว (จิ้มเพื่อพิมพ์ตัวเลขบนแป้นพิมพ์มือถือได้)
+local SpeedInput = Instance.new("TextBox")
+SpeedInput.Name = "SpeedInput"
+SpeedInput.Size = UDim2.new(1, -20, 0, 40)
+SpeedInput.Position = UDim2.new(0, 10, 0, 105)
+SpeedInput.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+SpeedInput.Text = "2" -- เริ่มต้นคูณความเร็ว 2 เท่า
+SpeedInput.TextColor3 = Color3.fromRGB(0, 255, 255)
+SpeedInput.TextSize = 14
+SpeedInput.Font = Enum.Font.SourceSansBold
+SpeedInput.ClearTextOnFocus = false
+SpeedInput.Parent = MainFrame
+
+local InputCorner = Instance.new("UICorner")
+InputCorner.CornerRadius = UDim.new(0, 6)
+InputCorner.Parent = SpeedInput
+
+local InputStroke = Instance.new("UIStroke")
+InputStroke.Color = Color3.fromRGB(60, 60, 60)
+InputStroke.Thickness = 1
+InputStroke.Parent = SpeedInput
+
+-- ข้อความอธิบายวิธีใช้สำหรับผู้เล่นมือถือ
+local InfoLabel = Instance.new("TextLabel")
+InfoLabel.Name = "InfoLabel"
+InfoLabel.Size = UDim2.new(1, -20, 0, 55)
+InfoLabel.Position = UDim2.new(0, 10, 0, 155)
+InfoLabel.BackgroundTransparency = 1
+InfoLabel.Text = "Tap box to change speed / จิ้มช่องสีฟ้าเพื่อเปลี่ยนความเร็ว\nDrive and move joystick to accelerate\nเปิดระบบแล้วดันปุ่มเดินหน้าตอนขับรถเพื่อเร่งความเร็ว"
+InfoLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+InfoLabel.TextSize = 10
+InfoLabel.Font = Enum.Font.SourceSansItalic
+InfoLabel.Parent = MainFrame
+
+-- [[ INTERFACE INTERACTIONS ]]
+ToggleSystemBtn.MouseButton1Click:Connect(function()
+    Config.Toggle = not Config.Toggle
+    if Config.Toggle then
+        ToggleSystemBtn.BackgroundColor3 = Color3.fromRGB(70, 0, 140) -- เปิดเป็นสีม่วง
+        ToggleSystemBtn.ButtonStroke.Color = Color3.fromRGB(220, 0, 0) -- ขอบแดง
+        ToggleSystemBtn.Text = "CAR SPEED [ ON ] \n เพิ่มความเร็วรถ [ ON ]"
+        ToggleSystemBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    else
+        ToggleSystemBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+        ToggleSystemBtn.ButtonStroke.Color = Color3.fromRGB(45, 45, 45)
+        ToggleSystemBtn.Text = "CAR SPEED [ OFF ] \n เพิ่มความเร็วรถ [ OFF ]"
+        ToggleSystemBtn.TextColor3 = Color3.fromRGB(180, 180, 180)
+    end
+end)
+
+-- รับค่าเมื่อผู้เล่นพิมพ์เปลี่ยนตัวเลขบนแป้นพิมพ์มือถือเสร็จสิ้น
+SpeedInput.FocusLost:Connect(function()
+    local num = tonumber(SpeedInput.Text)
+    if num and num > 0 then
+        Config.Multiplier = num
+    else
+        SpeedInput.Text = tostring(Config.Multiplier)
+    end
+end)
+
+-- ระบบพับเก็บและกางเมนูสำหรับมือถือ
+MinimizeBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+    OpenBtn.Visible = true
+end)
+
+OpenBtn.MouseButton1Click:Connect(function()
+    OpenBtn.Visible = false
+    MainFrame.Visible = true
+end)
+
+-- [[ MOBILE VEHICLE ACCELERATION CORE LOGIC ]]
+RunService.Heartbeat:Connect(function()
+    if Config.Toggle and LocalPlayer.Character then
+        local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        
+        -- ตรวจสอบการนั่งบนเบาะรถยนต์
+        if humanoid and humanoid.SeatPart and humanoid.SeatPart:IsA("VehicleSeat") then
+            local seat = humanoid.SeatPart
+            
+            -- ดึงแกนหมุนและทิศทางการเคลื่อนที่ของตัวรถโดยตรง (เหมาะกับระบบขับขี่บนมือถือ)
+            local vehicleModel = seat:FindFirstAncestorOfClass("Model")
+            local vehicleRoot = seat
+            if vehicleModel and vehicleModel.PrimaryPart then
+                vehicleRoot = vehicleModel.PrimaryPart
+            end
+            
+            -- ตรวจสอบว่ารถมีการเคลื่อนที่ไปข้างหน้าหรือถอยหลังผ่านคำสั่งคุมทิศทางของเบาะ
+            if seat.Throttle ~= 0 and vehicleRoot:IsA("BasePart") then
+                -- เช็คไม่ให้ความเร็วปัจจุบันเร็วเกินกำหนดเพื่อความสมดุล
+                if vehicleRoot.AssemblyLinearVelocity.Magnitude < Config.MaxSpeed then
+                    -- คำนวณเพิ่มแรงส่งไปตามแนว CFrame ด้านหน้าของรถคูณด้วยแรงที่คุณป้อนในเมนู
+                    local forwardVector = vehicleRoot.CFrame.LookVector
+                    local accelForce = forwardVector * (seat.Throttle * (Config.Multiplier * 0.4))
+                    
+                    vehicleRoot.AssemblyLinearVelocity = vehicleRoot.AssemblyLinearVelocity + accelForce
+                end
+            end
+        end
+    end
+end)
